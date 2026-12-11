@@ -1,0 +1,16 @@
+{
+  "name": "shuihai-platform",
+  "version": "1.0.0",
+  "description": "税海拾珠 - AI税务审计平台（含财务报表智能审查引擎）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mammoth": "^1.8.0",
+    "multer": "^2.4.0",
+    "pdf-parse": "^1.1.1",
+    "xlsx": "^0.18.5"
+  }
+}

@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>税海拾珠 - AI税务审计SaaS平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', sans-serif; background: #f3f4f6; }
+    .btn { padding: 10px 20px; border-radius: 8px; font-weight: 500; cursor: pointer; transition: all 0.2s; border: none; }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #e5e7eb; color: #374151; }
+    .card { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 16px; }
+    .input { width: 100%; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; background: #fff; color: #111827; }
+    .input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); }
+    .input.ok { border-color: #10b981; background: #f0fdf9; }
+    .hidden { display: none !important; }
+    .sidebar { width: 250px; background: white; height: 100vh; position: fixed; left: 0; top: 0; border-right: 1px solid #e5e7eb; padding-top: 64px; overflow-y: auto; z-index: 150; }
+    .sidebar-item { padding: 12px 20px; display: flex; align-items: center; gap: 12px; color: #4b5563; cursor: pointer; transition: all 0.2s; }
+    .sidebar-item:hover { background: #f3f4f6; }
+    .sidebar-item.active { background: #eff6ff; color: #2563eb; font-weight: 500; border-right: 3px solid #2563eb; }
+    .main { margin-left: 250px; padding: 24px; min-height: 100vh; }
+    .header { position: fixed; top: 0; left: 250px; right: 0; height: 64px; background: white; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; z-index: 100; }
+    .risk-low { background: #dcfce7; color: #166534; }
+    .risk-medium { background: #fef3c7; color: #92400e; }
+    .risk-high { background: #fee2e2; color: #991b1b; }
+    .sev-info { background: #e0f2fe; color: #075985; }
+    .status-badge { padding: 4px 12px; border-radius: 9999px; font-size: 12px; font-weight: 500; display: inline-block; }
+    fieldset.fset { border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px 14px 6px; margin-bottom: 14px; }
+    fieldset.fset legend { font-size: 13px; font-weight: 700; color: #2563eb; padding: 0 8px; }
+    .field label { display: block; font-size: 12px; color: #6b7280; margin-bottom: 3px; font-weight: 600; }
+    .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid #cbd5e1; border-top-color: #2563eb; border-radius: 50%; animation: sp 0.8s linear infinite; }
+    @keyframes sp { to { transform: rotate(360deg); } }
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); z-index: 200; }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; }
+      .header { left: 0; }
+    }
+    @media print { .no-print { display: none !important; } }
+  </style>
+</head>
+<body>
+  <!-- 登录页面 -->
+  <div id="loginPage" class="min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 flex items-center justify-center">
+    <div class="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
+      <div class="text-center mb-8">
+        <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
+          </svg>
+        </div>
+        <h1 class="text-2xl font-bold text-gray-800">税海拾珠</h1>
+        <p class="text-gray-500 mt-2">AI税务审计SaaS平台 · 财务报表智能审查引擎</p>
+      </div>
+      <div id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">选择角色</label>
+          <select id="roleSelect" class="input">
+            <option value="enterprise">企业用户</option>
+            <option value="tax_authority">税务机关</option>
+            <option value="teacher">高校教师</option>
+            <option value="student">高校学生</option>
+            <option value="admin">管理员</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">邮箱</label>
+          <input type="email" id="email" class="input" placeholder="demo@test.com" value="demo@test.com">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">密码</label>
+          <input type="password" id="password" class="input" placeholder="••••••" value="123456">
+        </div>
+        <button id="loginBtn" onclick="login()" class="btn btn-primary w-full py-3">登录</button>
+      </div>
+      <p class="text-center text-sm text-gray-500 mt-6">演示账号：任意邮箱 + 任意密码</p>
+    </div>
+  </div>
+
+  <!-- 主应用 -->
+  <div id="mainApp" class="hidden">
+    <nav id="sidebar" class="sidebar">
+      <div class="px-5 py-4 border-b">
+        <div class="flex items-center gap-2">
+          <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
+          </svg>
+          <span class="font-bold text-xl">税海拾珠</span>
+        </div>
+      </div>
+      <div id="menuItems"></div>
+    </nav>
+
+    <header class="header no-print">
+      <div class="flex items-center gap-3">
+        <button onclick="document.getElementById('sidebar').classList.toggle('open')" class="md:hidden text-gray-500">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+        </button>
+        <h2 id="pageTitle" class="text-xl font-semibold">工作台</h2>
+      </div>
+      <div class="flex items-center gap-4">
+        <span id="userRole" class="text-sm text-gray-500"></span>
+        <div class="flex items-center gap-2">
+          <div id="userAvatar" class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+            <span class="text-blue-600 font-medium">D</span>
+          </div>
+          <span id="userName" class="font-medium"></span>
+        </div>
+        <button onclick="logout()" class="text-gray-500 hover:text-gray-700" title="退出登录">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="main pt-16">
+      <div id="content"></div>
+    </main>
+  </div>
+
+<script>
+// ==================== 状态与菜单 ====================
+let currentUser = null;
+let currentPage = '';
+
+const menus = {
+  enterprise: [
+    { id: 'dashboard', label: '工作台', icon: '📊' },
+    { id: 'upload', label: '数据上传与审查', icon: '📤' },
+    { id: 'reports', label: '风险报告', icon: '📋' },
+    { id: 'chat', label: '智能问答', icon: '💬' },
+    { id: 'settings', label: '账户设置', icon: '⚙️' }
+  ],
+  tax_authority: [
+    { id: 'monitor', label: '风险监控', icon: '📈' },
+    { id: 'batch', label: '批量筛查', icon: '🔍' },
+    { id: 'reports', label: '风险报告', icon: '📋' },
+    { id: 'settings', label: '账户设置', icon: '⚙️' }
+  ],
+  teacher: [
+    { id: 'classes', label: '班级管理', icon: '👨‍🏫' },
+    { id: 'tasks', label: '任务管理', icon: '📝' },
+    { id: 'grading', label: '作业批改', icon: '✅' },
+    { id: 'reports', label: '风险报告', icon: '📋' },
+    { id: 'settings', label: '账户设置', icon: '⚙️' }
+  ],
+  student: [
+    { id: 'myclasses', label: '我的班级', icon: '📚' },
+    { id: 'mytasks', label: '实训任务', icon: '✏️' },
+    { id: 'reports', label: '风险报告', icon: '📋' },
+    { id: 'grades', label: '成绩查看', icon: '🎓' },
+    { id: 'settings', label: '账户设置', icon: '⚙️' }
+  ],
+  admin: [
+    { id: 'users', label: '用户管理', icon: '👥' },
+    { id: 'policies', label: '政策库管理', icon: '📖' },
+    { id: 'rules', label: '预警规则', icon: '⚠️' },
+    { id: 'reports', label: '风险报告', icon: '📋' }
+  ]
+};
+
+// ==================== API ====================
+async function api(url, opts = {}) {
+  const res = await fetch(url, opts);
+  if (!res.ok) {
+    let msg = res.statusText;
+    try { msg = (await res.json()).error || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+// ==================== 登录 ====================
+async function login() {
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true; btn.textContent = '登录中...';
+  try {
+    currentUser = await api('/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        role: document.getElementById('roleSelect').value,
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value
+      })
+    });
+    document.getElementById('loginPage').classList.add('hidden');
+    document.getElementById('mainApp').classList.remove('hidden');
+    initApp();
+  } catch (e) {
+    alert(e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '登录';
+  }
+}
+function logout() {
+  currentUser = null;
+  document.getElementById('mainApp').classList.add('hidden');
+  document.getElementById('loginPage').classList.remove('hidden');
+}
+document.getElementById('password').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+
+// ==================== 初始化 ====================
+function initApp() {
+  document.getElementById('userName').textContent = currentUser.name;
+  document.getElementById('userAvatar').innerHTML = `<span class="text-blue-600 font-medium">${(currentUser.name || 'U')[0]}</span>`;
+  document.getElementById('userRole').textContent = currentUser.roleLabel || currentUser.role;
+  renderMenu();
+  navigateTo(menus[currentUser.role][0].id);
+}
+function renderMenu() {
+  document.getElementById('menuItems').innerHTML = menus[currentUser.role].map(item => `
+    <div class="sidebar-item ${item.id === currentPage ? 'active' : ''}" onclick="navigateTo('${item.id}')">
+      <span>${item.icon}</span><span>${item.label}</span>
+    </div>`).join('');
+}
+const titles = {
+  dashboard: '工作台', upload: '数据上传与智能审查', reports: '风险报告', chat: '智能问答', settings: '账户设置',
+  monitor: '风险监控大屏', batch: '批量筛查', classes: '班级管理', tasks: '任务管理', grading: '作业批改',
+  myclasses: '我的班级', mytasks: '实训任务', grades: '成绩查看',
+  users: '用户管理', policies: '政策库管理', rules: '预警规则配置'
+};
+function navigateTo(page) {
+  currentPage = page;
+  renderMenu();
+  document.getElementById('pageTitle').textContent = titles[page] || page;
+  const renderers = {
+    dashboard: renderDashboard, upload: renderUpload, reports: renderReports, chat: renderChat,
+    settings: renderSettings, monitor: renderMonitor, batch: renderBatch, classes: renderClasses,
+    tasks: renderTasks, grading: renderGrading, myclasses: renderMyClasses, mytasks: renderMyTasks,
+    grades: renderGrades, users: renderUsers, policies: renderPolicies, rules: renderRules
+  };
+  document.getElementById('content').innerHTML = '<div class="text-gray-400 py-20 text-center"><span class="spin"></span> 加载中...</div>';
+  Promise.resolve((renderers[page] || renderDashboard)()).catch(e => {
+    document.getElementById('content').innerHTML = `<div class="card text-red-600">加载失败：${e.message}</div>`;
+  });
+}
+
+// ==================== 工作台 ====================
+async function renderDashboard() {
+  const [stats, reports] = await Promise.all([api('/api/stats'), api('/api/reports')]);
+  document.getElementById('content').innerHTML = `
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+      <div class="card"><div class="flex items-center gap-4">
+        <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center"><span class="text-2xl">📋</span></div>
+        <div><div class="text-2xl font-bold">${stats.totalReports}</div><div class="text-sm text-gray-500">总报告数</div></div>
+      </div></div>
+      <div class="card"><div class="flex items-center gap-4">
+        <div class="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center"><span class="text-2xl">⚠️</span></div>
+        <div><div class="text-2xl font-bold">${stats.highRisk}</div><div class="text-sm text-gray-500">高风险报告</div></div>
+      </div></div>
+      <div class="card"><div class="flex items-center gap-4">
+        <div class="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center"><span class="text-2xl">⏳</span></div>
+        <div><div class="text-2xl font-bold">${stats.processing}</div><div class="text-sm text-gray-500">处理中</div></div>
+      </div></div>
+      <div class="card"><div class="flex items-center gap-4">
+        <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center"><span class="text-2xl">📈</span></div>
+        <div><div class="text-2xl font-bold">${stats.compliance}%</div><div class="text-sm text-gray-500">合规率</div></div>
+      </div></div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <div class="card"><h3 class="text-lg font-semibold mb-4">风险等级分布（按事项）</h3><canvas id="riskChart" height="200"></canvas></div>
+      <div class="card"><h3 class="text-lg font-semibold mb-4">审查策略覆盖</h3>
+        <div class="space-y-2">${stats.strategies.map((s, i) => `
+          <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+            <span class="text-sm font-medium">${['⚖️','💰','📋','🏛','🔗','📤','📉'][i % 7]} ${s}</span>
+            <span class="status-badge bg-blue-100 text-blue-700">已启用</span>
+          </div>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-semibold">最近报告</h3>
+        <button onclick="navigateTo('upload')" class="btn btn-primary">新建审查</button>
+      </div>
+      <div class="space-y-3">
+        ${reports.slice(0, 5).map(r => `
+          <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100" onclick="viewReport('${r.id}')">
+            <div><div class="font-medium">${r.title}</div><div class="text-sm text-gray-500">${r.company} · ${r.period}</div></div>
+            <div class="flex items-center gap-3">
+              <span class="status-badge ${r.riskScore > 60 ? 'risk-high' : r.riskScore > 30 ? 'risk-medium' : 'risk-low'}">${r.riskScore}分</span>
+              <span class="status-badge ${r.status === 'completed' ? 'bg-green-100 text-green-600' : 'bg-yellow-100 text-yellow-600'}">${r.status === 'completed' ? '已完成' : '处理中'}</span>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  setTimeout(() => {
+    const c = stats.sevCnt;
+    new Chart(document.getElementById('riskChart'), {
+      type: 'doughnut',
+      data: { labels: ['高风险', '中风险', '低风险'], datasets: [{ data: [c.high, c.medium, c.low], backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6'] }] },
+      options: { responsive: true }
+    });
+  }, 100);
+}
+
+// ==================== 数据上传与审查 ====================
+const FIELDS = {
+  bs: [['monetary','货币资金'],['receivables','应收账款'],['inventory','存货'],
+    ['total_current_assets','流动资产合计'],['fixed_assets','固定资产'],
+    ['total_assets','资产总计'],['total_current_liab','流动负债合计'],
+    ['total_liabilities','负债合计'],['equity','所有者权益合计']],
+  is: [['revenue','营业收入'],['cost','营业成本'],['tax_surcharge','税金及附加'],
+    ['selling_exp','销售费用'],['admin_exp','管理费用'],['finance_exp','财务费用'],
+    ['rd_exp','研发费用'],['total_profit','利润总额'],['net_profit','净利润']],
+  tax: [['vat_revenue','增值税申报收入'],['vat_paid','已缴增值税'],
+    ['cit_taxable','应纳税所得额'],['cit_paid','已缴企业所得税']],
+  ded: [['salary','工资薪金总额'],['entertainment','业务招待费'],
+    ['welfare','职工福利费'],['advertising','广告费和业务宣传费'],['donation','公益性捐赠支出']],
+  comp: [['company_name','公司名称','text'],['employees','从业人数（人）','text'],
+    ['vat_rate_pct','适用增值税率（%）','text'],['burden_ref_pct','行业参考税负率（%）','text'],
+    ['is_small','是否小型微利申报','select',['否','是']],['is_hightech','是否高新技术企业','select',['否','是']]],
+  rp: [['rp_debt','关联方借款余额'],['rp_interest','关联方借款利息支出'],
+    ['rp_rate_pct','关联借款年利率（%）','text'],['market_rate_pct','市场基准利率（%）','text'],
+    ['rp_margin_pct','关联销售毛利率（%）','text'],['nonrp_margin_pct','非关联销售毛利率（%）','text']]
+};
+const GROUP_TITLES = { bs: '资产负债表（期末数，元）', is: '利润表（本年累计数，元）', tax: '纳税申报数据（元）',
+  ded: '费用明细与税前扣除（元）', comp: '企业信息与优惠', rp: '关联交易数据（元 / %）' };
+let reviewData = {};
+
+async function renderUpload() {
+  reviewData = {};
+  document.getElementById('content').innerHTML = `
+    <div class="max-w-5xl">
+      <div class="card">
+        <h3 class="font-semibold mb-2">① 上传财务报表文件</h3>
+        <p class="text-sm text-gray-500 mb-4">支持 Excel（.xlsx/.xls）、CSV、PDF、Word（.docx），服务端自动扫描科目行提取数值；税务申报与关联交易数据可在下方补充录入。</p>
+        <div id="dropZone" class="border-2 border-dashed border-gray-300 rounded-xl p-10 text-center hover:border-blue-400 transition-colors cursor-pointer"
+             onclick="document.getElementById('fileInput').click()">
+          <svg class="w-12 h-12 mx-auto text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+          </svg>
+          <p class="text-lg text-gray-600 mb-1">点击选择或拖拽文件到此处</p>
+          <p class="text-sm text-gray-400">需包含标准科目行（如"资产总计""营业收入"）</p>
+          <input type="file" id="fileInput" class="hidden" accept=".xlsx,.xls,.csv,.pdf,.docx">
+        </div>
+        <div id="parseStatus" class="mt-4 hidden text-sm p-3 rounded-lg"></div>
+        <div class="flex gap-3 mt-4">
+          <button onclick="loadDemoData()" class="btn btn-secondary">🧪 载入示例数据（含典型风险）</button>
+          <button onclick="clearFormData()" class="btn btn-secondary">清空数据</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="font-semibold mb-2">② 核对 / 补充审查数据</h3>
+        <p class="text-sm text-gray-500 mb-4">绿色框为已自动提取或填写的字段；留空的金额对应检查项自动跳过。</p>
+        <div id="formArea"></div>
+        <div class="mt-2">
+          <h3 class="font-semibold mb-2">③ 提交审查</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <div><label class="block text-sm font-medium text-gray-700 mb-1">报告标题</label><input id="reportTitle" class="input" placeholder="如：2025年度财务报表审查"></div>
+            <div><label class="block text-sm font-medium text-gray-700 mb-1">企业名称</label><input id="reportCompany" class="input" placeholder="企业名称" value="${currentUser.company || ''}"></div>
+            <div><label class="block text-sm font-medium text-gray-700 mb-1">审计期间</label><input id="reportPeriod" class="input" placeholder="如：2025年度"></div>
+          </div>
+          <button onclick="submitReview()" id="submitBtn" class="btn btn-primary">🔍 执行智能审查（7 大策略）</button>
+        </div>
+      </div>
+    </div>`;
+  renderFormGroups();
+  const dz = document.getElementById('dropZone');
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('border-blue-400', 'bg-blue-50'); };
+  dz.ondragleave = () => dz.classList.remove('border-blue-400', 'bg-blue-50');
+  dz.ondrop = e => { e.preventDefault(); dz.classList.remove('border-blue-400', 'bg-blue-50'); if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]); };
+  document.getElementById('fileInput').onchange = e => { if (e.target.files[0]) uploadFile(e.target.files[0]); };
+}
+
+function renderFormGroups() {
+  let html = '';
+  for (const [g, fields] of Object.entries(FIELDS)) {
+    html += `<fieldset class="fset"><legend>${GROUP_TITLES[g]}</legend><div class="grid grid-cols-2 md:grid-cols-4 gap-3 pb-2">`;
+    for (const f of fields) {
+      const [key, label] = f;
+      if (f[2] === 'select') {
+        html += `<div class="field"><label>${label}</label><select class="input" data-k="${key}">${f[3].map(o => `<option value="${o}">${o}</option>`).join('')}</select></div>`;
+      } else if (f[2] === 'text') {
+        html += `<div class="field"><label>${label}</label><input class="input" data-k="${key}" placeholder="—"></div>`;
+      } else {
+        html += `<div class="field"><label>${label}</label><input class="input" type="number" data-k="${key}" data-num="1" placeholder="0"></div>`;
+      }
+    }
+    html += `</div></fieldset>`;
+  }
+  document.getElementById('formArea').innerHTML = html;
+  document.querySelectorAll('#formArea [data-k]').forEach(inp => {
+    if (!reviewData[inp.dataset.k]) reviewData[inp.dataset.k] = inp.dataset.num ? 0 : (inp.tagName === 'SELECT' ? inp.value : '');
+    inp.addEventListener('input', () => {
+      if (inp.dataset.num) inp.classList.add('ok');
+      reviewData[inp.dataset.k] = inp.dataset.num ? (parseFloat(inp.value) || 0) : inp.value;
+    });
+    if (inp.tagName === 'SELECT') { inp.addEventListener('change', () => reviewData[inp.dataset.k] = inp.value); reviewData[inp.dataset.k] = inp.value; }
+  });
+}
+function setVal(key, val) {
+  reviewData[key] = val;
+  const inp = document.querySelector(`#formArea [data-k="${key}"]`);
+  if (!inp) return;
+  inp.value = val;
+  if (inp.dataset.num && (val || val === 0)) inp.classList.add('ok');
+  if (inp.tagName === 'SELECT') reviewData[key] = val;
+}
+function showParse(ok, msg) {
+  const el = document.getElementById('parseStatus');
+  el.className = 'mt-4 text-sm p-3 rounded-lg ' + (ok ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700');
+  el.textContent = msg;
+}
+async function uploadFile(file) {
+  showParse(true, '正在解析 ' + file.name + ' ...');
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const r = await api('/api/parse', { method: 'POST', body: fd });
+    for (const [k, v] of Object.entries(r.fields)) setVal(k, v);
+    if (r.companyName && !reviewData.company_name) setVal('company_name', r.companyName);
+    const c = document.getElementById('reportCompany');
+    if (r.companyName && c && !c.value) c.value = r.companyName;
+    showParse(true, `✓ 已从「${r.fileName}」提取 ${r.found} 个科目，请核对下方数据并补充税务申报与关联交易信息。`);
+  } catch (e) {
+    showParse(false, e.message);
+  }
+}
+async function loadDemoData() {
+  try {
+    const demo = await api('/api/demo-data');
+    for (const [k, v] of Object.entries(demo)) setVal(k, v);
+    const t = document.getElementById('reportTitle'); if (t && !t.value) t.value = '华彩科技有限公司 2025 年度财务报表审查';
+    const p = document.getElementById('reportPeriod'); if (p && !p.value) p.value = '2025年度';
+    const c = document.getElementById('reportCompany'); if (c && !c.value) c.value = '华彩科技有限公司';
+    showParse(true, '✓ 已载入示例数据（内置多个典型风险点），可直接提交审查查看效果。');
+  } catch (e) { showParse(false, e.message); }
+}
+function clearFormData() {
+  reviewData = {};
+  renderFormGroups();
+  document.getElementById('parseStatus').className = 'mt-4 text-sm p-3 rounded-lg hidden';
+}
+async function submitReview() {
+  const title = document.getElementById('reportTitle').value.trim();
+  const company = document.getElementById('reportCompany').value.trim();
+  const period = document.getElementById('reportPeriod').value.trim();
+  if (!title || !company || !period) { alert('请填写报告标题、企业名称与审计期间'); return; }
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 审查中...';
+  try {
+    const report = await api('/api/review', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, company, period, data: reviewData })
+    });
+    viewReport(report.id);
+  } catch (e) {
+    alert('审查失败：' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '🔍 执行智能审查（7 大策略）';
+  }
+}
+
+// ==================== 风险报告 ====================
+async function renderReports() {
+  const reports = await api('/api/reports');
+  document.getElementById('content').innerHTML = `
+    <div class="space-y-4">
+      <div class="flex flex-wrap gap-3 justify-between items-center">
+        <input type="text" id="reportSearch" class="input max-w-xs" placeholder="搜索报告标题 / 企业..." oninput="filterReports(this.value)">
+        <button onclick="navigateTo('upload')" class="btn btn-primary">新建审查</button>
+      </div>
+      <div class="card overflow-x-auto">
+        <table class="w-full">
+          <thead class="bg-gray-50"><tr>
+            <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">报告标题</th>
+            <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">企业</th>
+            <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">期间</th>
+            <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">风险评分</th>
+            <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">日期</th>
+            <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">操作</th>
+          </tr></thead>
+          <tbody id="reportsTable">${reports.map(r => reportRow(r)).join('')}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+function reportRow(r) {
+  return `<tr class="border-t hover:bg-gray-50">
+    <td class="px-4 py-3 font-medium">${r.title}</td>
+    <td class="px-4 py-3 text-gray-500">${r.company}</td>
+    <td class="px-4 py-3 text-gray-500">${r.period}</td>
+    <td class="px-4 py-3"><span class="status-badge ${r.riskScore > 60 ? 'risk-high' : r.riskScore > 30 ? 'risk-medium' : 'risk-low'}">${r.riskScore}</span></td>
+    <td class="px-4 py-3 text-gray-500">${r.date}</td>
+    <td class="px-4 py-3 whitespace-nowrap">
+      <button onclick="viewReport('${r.id}')" class="text-blue-600 hover:underline mr-3">查看</button>
+      <a href="/api/reports/${r.id}/download" class="text-gray-600 hover:underline">下载</a>
+    </td></tr>`;
+}
+function filterReports(q) {
+  q = q.trim();
+  document.querySelectorAll('#reportsTable tr').forEach(tr => {
+    tr.style.display = !q || tr.textContent.includes(q) ? '' : 'none';
+  });
+}
+
+const SEV_BADGE = { high: ['risk-high', '高风险'], medium: ['risk-medium', '中风险'], low: ['risk-low', '低风险'], info: ['sev-info', '提示'] };
+const SEV_BORDER = { high: 'border-red-200 risk-high', medium: 'border-yellow-200 risk-medium', low: 'border-blue-200 risk-low', info: 'border-sky-200 sev-info' };
+const DATA_LABELS = [['资产总计','total_assets'],['负债合计','total_liabilities'],['所有者权益合计','equity'],['营业收入','revenue'],['营业成本','cost'],['利润总额','total_profit'],['净利润','net_profit'],['增值税申报收入','vat_revenue'],['已缴增值税','vat_paid'],['应纳税所得额','cit_taxable'],['已缴企业所得税','cit_paid']];
+
+async function viewReport(id) {
+  currentPage = 'report_' + id;
+  renderMenu();
+  document.getElementById('pageTitle').textContent = '报告详情';
+  const r = await api('/api/reports/' + id);
+  const cnt = { high: 0, medium: 0, low: 0, info: 0 };
+  (r.findings || []).forEach(f => cnt[f.severity] !== undefined && cnt[f.severity]++);
+  document.getElementById('content').innerHTML = `
+    <div class="max-w-5xl">
+      <button onclick="navigateTo('reports')" class="no-print flex items-center gap-2 text-gray-500 hover:text-gray-700 mb-4">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>返回列表
+      </button>
+      <div class="card">
+        <div class="flex flex-wrap justify-between items-start gap-4 mb-6">
+          <div>
+            <h1 class="text-2xl font-bold">${r.title}</h1>
+            <p class="text-gray-500 mt-1">${r.company} · ${r.period} · ${r.date}</p>
+          </div>
+          <div class="no-print flex gap-3">
+            <a href="/api/reports/${r.id}/download" class="btn btn-primary">⬇ 下载审查意见书</a>
+            <button onclick="window.print()" class="btn btn-secondary">🖨 打印</button>
+          </div>
+        </div>
+        <div class="bg-gradient-to-r from-blue-50 to-blue-100 rounded-xl p-6 mb-6">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="text-sm text-gray-500">综合风险评分（高风险25分 / 中10分 / 低3分加权）</div>
+              <div class="text-4xl font-bold text-blue-600 mt-1">${r.riskScore}</div>
+            </div>
+            <div class="px-4 py-2 rounded-full font-medium text-white ${r.riskScore >= 70 ? 'bg-red-500' : r.riskScore >= 40 ? 'bg-yellow-500' : 'bg-green-500'}">
+              ${r.riskScore >= 70 ? '高风险' : r.riskScore >= 40 ? '中风险' : '低风险'}
+            </div>
+            <div class="flex gap-3 text-sm">
+              <span class="status-badge risk-high">高 ${cnt.high}</span>
+              <span class="status-badge risk-medium">中 ${cnt.medium}</span>
+              <span class="status-badge risk-low">低 ${cnt.low}</span>
+              <span class="status-badge sev-info">提示 ${cnt.info}</span>
+            </div>
+          </div>
+        </div>
+        ${r.summary ? `<div class="mb-6"><h3 class="font-semibold mb-2">报告摘要</h3><p class="text-gray-600">${r.summary}</p></div>` : ''}
+        ${Object.keys(r.data || {}).length ? `
+        <details class="mb-6">
+          <summary class="font-semibold cursor-pointer text-gray-700">主要财务数据（点击展开）</summary>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
+            ${DATA_LABELS.map(([l, k]) => r.data[k] ? `<div class="p-3 bg-gray-50 rounded-lg"><div class="text-xs text-gray-500">${l}</div><div class="font-medium">${Number(r.data[k]).toLocaleString('zh-CN')}</div></div>` : '').join('')}
+          </div>
+        </details>` : ''}
+        <h3 class="font-semibold mb-4">风险发现（${(r.findings || []).length}）</h3>
+        <div class="space-y-3">
+          ${(r.findings || []).map(item => `
+            <div class="p-4 rounded-xl border ${SEV_BORDER[item.severity] || 'border-gray-200'}">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="font-medium">${item.type}</span>
+                <span class="flex items-center gap-2">
+                  <span class="text-xs text-gray-400">${item.strategy}</span>
+                  <span class="status-badge ${SEV_BADGE[item.severity] ? SEV_BADGE[item.severity][0] : ''}">${SEV_BADGE[item.severity] ? SEV_BADGE[item.severity][1] : item.severity}</span>
+                </span>
+              </div>
+              <p class="text-sm opacity-90">${item.description}</p>
+              <div class="flex flex-wrap gap-4 mt-2 text-xs text-gray-500">
+                ${item.amount > 0 ? `<span>预估税款影响：<b class="text-red-600">¥ ${item.amount.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}</b></span>` : ''}
+                ${item.taxType ? `<span>涉及税种：${item.taxType}</span>` : ''}
+                ${item.regulation ? `<span>法规依据：${item.regulation}</span>` : ''}
+              </div>
+              ${item.suggestion ? `<p class="text-sm mt-2 pt-2 border-t border-gray-100"><strong>💡 建议：</strong>${item.suggestion}</p>` : ''}
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+}
+
+// ==================== 智能问答 ====================
+let policiesCache = null;
+async function renderChat() {
+  policiesCache = policiesCache || await api('/api/policies');
+  document.getElementById('content').innerHTML = `
+    <div class="max-w-4xl h-[calc(100vh-200px)] flex flex-col">
+      <div class="flex-1 bg-white rounded-xl shadow-sm overflow-hidden flex flex-col">
+        <div id="chatMessages" class="flex-1 overflow-y-auto p-4 space-y-4">
+          <div class="text-center py-20 text-gray-400">
+            <span class="text-4xl mb-4 block">💬</span>
+            <p>您好！我是税海拾珠AI助手，可以为您解答税务相关问题。</p>
+            <p class="text-sm mt-2">例如：增值税专用发票如何抵扣？企业所得税怎么计算？</p>
+          </div>
+        </div>
+        <div class="border-t p-4">
+          <div class="flex gap-3">
+            <textarea id="chatInput" class="flex-1 input resize-none" rows="2" placeholder="输入您的问题..." onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendChat();}"></textarea>
+            <button onclick="sendChat()" class="btn btn-primary self-end">发送</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const question = input.value.trim();
+  if (!question) return;
+  const container = document.getElementById('chatMessages');
+  container.innerHTML += `<div class="flex justify-end"><div class="bg-blue-600 text-white rounded-2xl px-4 py-3 max-w-[70%]">${question}</div></div>`;
+  input.value = '';
+  setTimeout(() => {
+    const relevant = (policiesCache || []).filter(p =>
+      p.title.includes(question) || p.content.includes(question) || p.tags.some(t => question.includes(t)));
+    let answer;
+    if (relevant.length > 0) {
+      answer = `根据相关政策规定：\n\n${relevant.map(p => `【${p.title}】\n${p.content}`).join('\n\n')}`;
+    } else {
+      answer = `您好！关于"${question}"的问题，我目前没有找到直接相关的政策条文。\n\n建议您：\n1. 查阅最新的税收法规\n2. 咨询专业税务顾问\n3. 联系当地税务机关获取权威解答`;
+    }
+    container.innerHTML += `
+      <div class="flex gap-3">
+        <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0"><span class="text-blue-600 font-medium text-sm">AI</span></div>
+        <div class="bg-gray-100 rounded-2xl px-4 py-3 max-w-[70%] whitespace-pre-wrap">${answer}</div>
+      </div>`;
+    container.scrollTop = container.scrollHeight;
+  }, 600);
+}
+
+// ==================== 账户设置 ====================
+function renderSettings() {
+  document.getElementById('content').innerHTML = `
+    <div class="max-w-2xl"><div class="card">
+      <h3 class="text-lg font-semibold mb-6">基本信息</h3>
+      <div class="space-y-4">
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">邮箱</label><input type="email" class="input bg-gray-50" value="${currentUser.email}" disabled></div>
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">姓名</label><input type="text" class="input" value="${currentUser.name}" id="settingsName"></div>
+        ${currentUser.role === 'enterprise' ? `<div><label class="block text-sm font-medium text-gray-700 mb-1">公司名称</label><input type="text" class="input" value="${currentUser.company || ''}" id="settingsCompany"></div>` : ''}
+        <div><label class="block text-sm font-medium text-gray-700 mb-1">角色</label><input class="input bg-gray-50" value="${currentUser.roleLabel}" disabled></div>
+      </div>
+      <button onclick="saveSettings()" class="btn btn-primary mt-6">保存修改</button>
+    </div></div>`;
+}
+function saveSettings() {
+  currentUser.name = document.getElementById('settingsName').value;
+  if (currentUser.role === 'enterprise') currentUser.company = document.getElementById('settingsCompany').value;
+  alert('保存成功！（演示模式，仅本会话生效）');
+  document.getElementById('userName').textContent = currentUser.name;
+}
+
+// ==================== 风险监控（税务机关） ====================
+async function renderMonitor() {
+  const stats = await api('/api/stats');
+  const reports = await api('/api/reports');
+  const high = reports.filter(r => r.riskScore > 60).sort((a, b) => b.riskScore - a.riskScore);
+  document.getElementById('content').innerHTML = `
+    <div class="space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="card bg-gradient-to-br from-blue-500 to-blue-600 text-white"><span class="text-2xl">🏢</span>
+          <div class="mt-4 text-3xl font-bold">${stats.companies}</div><div class="text-blue-100">监控企业总数</div></div>
+        <div class="card bg-gradient-to-br from-green-500 to-green-600 text-white"><span class="text-2xl">📊</span>
+          <div class="mt-4 text-3xl font-bold">${stats.totalReports}</div><div class="text-green-100">审计报告总数</div></div>
+        <div class="card bg-gradient-to-br from-red-500 to-red-600 text-white"><span class="text-2xl">⚠️</span>
+          <div class="mt-4 text-3xl font-bold">${stats.highRisk}</div><div class="text-red-100">高风险企业报告</div></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card"><h3 class="font-semibold mb-4">风险类型分布（按事项等级）</h3><canvas id="typeChart" height="200"></canvas></div>
+        <div class="card"><h3 class="font-semibold mb-4">报告风险评分分布</h3><canvas id="scoreChart" height="200"></canvas></div>
+      </div>
+      <div class="card">
+        <h3 class="font-semibold mb-4">高风险报告列表</h3>
+        ${high.length ? `<table class="w-full"><thead class="bg-gray-50"><tr>
+          <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">报告标题</th>
+          <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">企业</th>
+          <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">风险评分</th>
+          <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">日期</th>
+        </tr></thead><tbody>
+          ${high.map(r => `<tr class="border-t cursor-pointer hover:bg-gray-50" onclick="viewReport('${r.id}')">
+            <td class="px-4 py-3 font-medium">${r.title}</td>
+            <td class="px-4 py-3 text-gray-500">${r.company}</td>
+            <td class="px-4 py-3"><span class="status-badge risk-high">${r.riskScore}</span></td>
+            <td class="px-4 py-3 text-gray-500">${r.date}</td></tr>`).join('')}
+        </tbody></table>` : '<p class="text-gray-500">当前无高风险报告</p>'}
+      </div>
+    </div>`;
+  setTimeout(() => {
+    const c = stats.sevCnt;
+    new Chart(document.getElementById('typeChart'), {
+      type: 'doughnut',
+      data: { labels: ['高风险事项', '中风险事项', '低风险事项'], datasets: [{ data: [c.high, c.medium, c.low], backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6'] }] },
+      options: { responsive: true }
+    });
+    const scores = reports.filter(r => r.status === 'completed').map(r => r.riskScore);
+    const bins = [0, 0, 0, 0];
+    scores.forEach(s => { bins[s >= 70 ? 3 : s >= 40 ? 2 : s > 0 ? 1 : 0]++; });
+    new Chart(document.getElementById('scoreChart'), {
+      type: 'bar',
+      data: { labels: ['无风险(0)', '低风险(1-39)', '中风险(40-69)', '高风险(70+)'], datasets: [{ label: '报告数', data: bins, backgroundColor: ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444'] }] },
+      options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { ticks: { stepSize: 1 } } } }
+    });
+  }, 100);
+}
+
+// ==================== 批量筛查（税务机关） ====================
+function renderBatch() {
+  document.getElementById('content').innerHTML = `
+    <div class="max-w-4xl"><div class="card">
+      <h3 class="font-semibold mb-4">批量筛查</h3>
+      <p class="text-gray-500 mb-4">上传包含多户企业财务数据的 Excel（每行一户：企业名称 + 营业收入、已缴增值税、利润总额等列），系统将逐户执行审查引擎并汇总风险评分。</p>
+      <div class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center">
+        <p class="text-gray-600 mb-4">该能力依赖数据模板，当前版本可先使用「风险报告」逐户审查</p>
+        <button class="btn btn-secondary" onclick="alert('批量筛查将在后续版本开放，当前请使用数据上传进行单户审查')">即将开放</button>
+      </div>
+    </div></div>`;
+}
+
+// ==================== 教师 / 学生页面 ====================
+async function renderClasses() {
+  const classes = await api('/api/classes');
+  document.getElementById('content').innerHTML = `
+    <div class="space-y-4">
+      <div class="flex justify-between items-center"><h3 class="text-lg font-semibold">我的班级</h3>
+        <button onclick="showCreateClass()" class="btn btn-primary">创建班级</button></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        ${classes.map(c => `
+          <div class="card">
+            <h4 class="font-semibold text-lg mb-2">${c.name}</h4>
+            <p class="text-gray-500 text-sm mb-4">${c.description || ''}</p>
+            <div class="flex items-center gap-2 mb-2"><span class="text-sm text-gray-500">邀请码：</span>
+              <code class="px-2 py-1 bg-gray-100 rounded font-mono">${c.inviteCode}</code></div>
+            <div class="text-sm text-gray-500">👥 ${c.students.length} 名学生</div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+}
+async function renderTasks() {
+  const [tasks, classes] = await Promise.all([api('/api/tasks'), api('/api/classes')]);
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="flex justify-between items-center mb-4"><h3 class="font-semibold">任务列表</h3>
+        <button class="btn btn-primary" onclick="alert('演示功能')">发布任务</button></div>
+      <table class="w-full"><thead class="bg-gray-50"><tr>
+        <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">任务名称</th>
+        <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">班级</th>
+        <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">截止时间</th>
+        <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">状态</th>
+      </tr></thead><tbody>
+        ${tasks.map(t => `<tr class="border-t">
+          <td class="px-4 py-3 font-medium">${t.title}</td>
+          <td class="px-4 py-3 text-gray-500">${(classes.find(c => c.id === t.classId) || {}).name || '-'}</td>
+          <td class="px-4 py-3 text-gray-500">${t.deadline}</td>
+          <td class="px-4 py-3"><span class="status-badge bg-green-100 text-green-600">进行中</span></td></tr>`).join('')}
+      </tbody></table>
+    </div>`;
+}
+async function renderGrading() {
+  document.getElementById('content').innerHTML = `<div class="card"><h3 class="font-semibold mb-4">作业批改</h3><p class="text-gray-500">暂无待批改的作业</p></div>`;
+}
+async function renderMyClasses() {
+  const classes = await api('/api/classes');
+  document.getElementById('content').innerHTML = `
+    <div class="space-y-4">
+      <button onclick="joinClass()" class="btn btn-primary">加入班级</button>
+      <div class="card"><h3 class="font-semibold mb-4">我的班级</h3>
+        ${classes.map(c => `<div class="p-4 bg-gray-50 rounded-lg mb-2"><div class="font-medium">${c.name}</div><div class="text-sm text-gray-500">${c.description || ''}</div></div>`).join('')}
+      </div>
+    </div>`;
+}
+async function renderMyTasks() {
+  const tasks = await api('/api/tasks');
+  document.getElementById('content').innerHTML = `
+    <div class="space-y-4">
+      ${tasks.map(t => `
+        <div class="card">
+          <div class="flex justify-between items-start">
+            <div><h4 class="font-semibold text-lg">${t.title}</h4><p class="text-gray-500 text-sm mt-1">${t.description || ''}</p></div>
+            <span class="status-badge bg-yellow-100 text-yellow-600">待完成</span>
+          </div>
+          <div class="text-sm text-gray-500 mt-4">截止时间：${t.deadline}</div>
+          <button class="btn btn-primary mt-4" onclick="navigateTo('upload')">开始实训</button>
+        </div>`).join('')}
+    </div>`;
+}
+function renderGrades() {
+  document.getElementById('content').innerHTML = `<div class="card"><h3 class="font-semibold mb-4">成绩查看</h3><p class="text-gray-500">暂无成绩记录</p></div>`;
+}
+function joinClass() {
+  const code = prompt('请输入班级邀请码：');
+  if (code) {
+    api('/api/classes').then(classes => {
+      alert(classes.some(c => c.inviteCode === code) ? '加入成功！（演示）' : '邀请码无效');
+    });
+  }
+}
+function showCreateClass() {
+  const name = prompt('请输入班级名称：');
+  if (name) alert('创建成功！（演示模式，邀请码：TAX' + Math.random().toString(36).substring(2, 6).toUpperCase() + '）');
+}
+
+// ==================== 管理员页面 ====================
+async function renderUsers() {
+  const users = await api('/api/users');
+  const roleLabels = { enterprise: '企业用户', tax_authority: '税务机关', teacher: '高校教师', student: '高校学生', admin: '管理员' };
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="flex justify-between items-center mb-4"><h3 class="font-semibold">用户管理</h3>
+        <input type="text" class="input w-64" placeholder="搜索用户..."></div>
+      <table class="w-full"><thead class="bg-gray-50"><tr>
+        <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">用户</th>
+        <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">邮箱</th>
+        <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">角色</th>
+        <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">状态</th>
+      </tr></thead><tbody>
+        ${users.map(u => `<tr class="border-t">
+          <td class="px-4 py-3 font-medium">${u.name}</td>
+          <td class="px-4 py-3 text-gray-500">${u.email}</td>
+          <td class="px-4 py-3 text-gray-500">${roleLabels[u.role] || u.role}</td>
+          <td class="px-4 py-3"><span class="status-badge bg-green-100 text-green-600">正常</span></td></tr>`).join('')}
+      </tbody></table>
+    </div>`;
+}
+async function renderPolicies() {
+  const policies = await api('/api/policies');
+  document.getElementById('content').innerHTML = `
+    <div class="space-y-4">
+      <div class="flex justify-between items-center"><h3 class="font-semibold">政策库管理</h3>
+        <button class="btn btn-primary" onclick="alert('演示功能')">添加政策</button></div>
+      <div class="card overflow-x-auto">
+        <table class="w-full"><thead class="bg-gray-50"><tr>
+          <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">标题</th>
+          <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">分类</th>
+          <th class="px-4 py-3 text-left text-sm font-medium text-gray-500">标签</th>
+        </tr></thead><tbody>
+          ${policies.map(p => `<tr class="border-t">
+            <td class="px-4 py-3 font-medium">${p.title}</td>
+            <td class="px-4 py-3 text-gray-500">${p.category}</td>
+            <td class="px-4 py-3">${p.tags.map(t => `<span class="px-2 py-1 bg-gray-100 rounded text-xs mr-1">${t}</span>`).join('')}</td></tr>`).join('')}
+        </tbody></table>
+      </div>
+    </div>`;
+}
+function renderRules() {
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <h3 class="font-semibold mb-4">预警规则配置</h3>
+      <p class="text-gray-500">配置风险预警的阈值和触发条件（当前审查引擎内置规则）</p>
+      <div class="space-y-4 mt-6">
+        <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+          <div><div class="font-medium">高风险阈值（综合评分）</div><div class="text-sm text-gray-500">超过 70 分判定为高风险报告</div></div>
+          <input type="number" class="input w-24" value="70">
+        </div>
+        <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+          <div><div class="font-medium">中风险阈值（综合评分）</div><div class="text-sm text-gray-500">超过 40 分判定为中风险报告</div></div>
+          <input type="number" class="input w-24" value="40">
+        </div>
+        <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+          <div><div class="font-medium">增值税收入差异预警</div><div class="text-sm text-gray-500">财务收入与申报收入差异超过 5% 触发高风险</div></div>
+          <input type="number" class="input w-24" value="5">
+        </div>
+        <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+          <div><div class="font-medium">债资比预警</div><div class="text-sm text-gray-500">关联方债资比超过 2:1 触发资本弱化审查</div></div>
+          <input type="number" class="input w-24" value="2">
+        </div>
+      </div>
+      <button class="btn btn-primary mt-6" onclick="alert('演示模式，规则已内置')">保存配置</button>
+    </div>`;
+}
+</script>
+</body>
+</html>
